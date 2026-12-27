@@ -11,6 +11,7 @@ if (form) {
     e.preventDefault();
     const rawUrls = document.getElementById('urls').value.trim();
     const criteria = document.getElementById('criteria').value.trim();
+    const includeDeleted = document.getElementById('include-deleted')?.checked || false;
 
     if (!rawUrls) return;
 
@@ -23,7 +24,7 @@ if (form) {
       const resp = await fetch('/api/batches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ urls, filter_criteria: criteria }),
+        body: JSON.stringify({ urls, filter_criteria: criteria, include_deleted: includeDeleted }),
       });
       if (!resp.ok) {
         const err = await resp.json();
@@ -75,6 +76,14 @@ async function pollBatch(batchId) {
   }
 }
 
+// " · skipped 2 already archived, 1 deleted before", or "" if nothing was skipped.
+function skippedText(batch) {
+  const parts = [];
+  if (batch.skipped) parts.push(`${batch.skipped} already archived`);
+  if (batch.skipped_deleted) parts.push(`${batch.skipped_deleted} deleted before`);
+  return parts.length ? ` · skipped ${parts.join(', ')}` : '';
+}
+
 function renderBatch(batch) {
   const summary = document.getElementById('batch-summary');
   const pct = batch.total > 0 ? Math.round((batch.completed + batch.failed) / batch.total * 100) : 0;
@@ -83,7 +92,7 @@ function renderBatch(batch) {
       <div class="progress-bar" style="width:${pct}%"></div>
     </div>
     <p class="batch-stats">
-      ${batch.completed} completed · ${batch.failed} failed · ${batch.in_progress} in progress · ${batch.total} total
+      ${batch.completed} completed · ${batch.failed} failed · ${batch.in_progress} in progress · ${batch.total} total${skippedText(batch)}
       ${batch.filter_criteria ? `<span class="criteria-tag">criteria: ${esc(batch.filter_criteria)}</span>` : ''}
     </p>
   `;

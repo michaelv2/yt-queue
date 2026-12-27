@@ -53,12 +53,14 @@ class Job(BaseModel):
 class BatchSubmitRequest(BaseModel):
     urls: list[str]
     filter_criteria: str = ""
+    include_deleted: bool = False  # re-import videos deleted from the archive; skipped by default
 
 
 class BatchSubmitResponse(BaseModel):
     batch_id: str
     job_ids: list[str]
-    skipped: int = 0
+    skipped: int = 0           # already in the archive
+    skipped_deleted: int = 0   # deleted from the archive before (see include_deleted)
 
 
 class JobStatusResponse(BaseModel):
@@ -82,6 +84,7 @@ class BatchStatus(BaseModel):
     failed: int
     in_progress: int
     skipped: int = 0
+    skipped_deleted: int = 0
     status: str               # pending | processing | complete
     jobs: list[JobStatusResponse]
 

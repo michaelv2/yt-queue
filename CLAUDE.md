@@ -67,7 +67,7 @@ All settings use the `YTQUEUE_` prefix (see `app/config.py`):
 
 | Method | Route | Purpose |
 |---|---|---|
-| POST | `/api/batches` | Submit URL list → `{batch_id, job_ids}` |
+| POST | `/api/batches` | Submit URL list (`include_deleted` to re-import deleted videos) → `{batch_id, job_ids, skipped, skipped_deleted}` |
 | GET | `/api/batches/{id}` | Batch status + per-job progress |
 | GET | `/api/triage/{batch_id}` | Triage entries sorted by relevance |
 | POST | `/api/archive/{id}/flag` | Toggle is_flagged (`?flagged=true/false`) |

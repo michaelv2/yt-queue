@@ -55,9 +55,10 @@ class BatchStore:
     def __init__(self):
         self._batches: dict[str, dict] = {}  # batch_id → {job_ids, filter_criteria}
 
-    def create(self, filter_criteria: str = "", skipped: int = 0) -> str:
+    def create(self, filter_criteria: str = "", skipped: int = 0, skipped_deleted: int = 0) -> str:
         batch_id = uuid.uuid4().hex[:16]
-        self._batches[batch_id] = {"job_ids": [], "filter_criteria": filter_criteria, "skipped": skipped}
+        self._batches[batch_id] = {"job_ids": [], "filter_criteria": filter_criteria, "skipped": skipped,
+                                   "skipped_deleted": skipped_deleted}
         return batch_id
 
     def add_job(self, batch_id: str, job_id: str) -> None:

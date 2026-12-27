@@ -179,14 +179,21 @@ async def create_batch(req: BatchSubmitRequest) -> BatchSubmitResponse:
             seen.add(vid)
             unique.append((vid, src))
 
-    # Skip videos already in the archive
-    already_archived = await archive_db.get_archived_by_video_ids([v for v, _ in unique])
-    new_items = [(vid, src) for vid, src in unique if vid not in already_archived]
-    skipped = len(already_archived)
+    # Skip videos already in the archive, and ones deleted from it before unless asked to include them.
+    # A video deleted and later re-imported is in both tables; it counts as archived.
+    video_ids = [v for v, _ in unique]
+    already_archived = await archive_db.get_archived_by_video_ids(video_ids)
+    deleted_before = set() if req.include_deleted else (
+        await archive_db.get_previously_deleted(video_ids) - already_archived)
+    new_items = [(vid, src) for vid, src in unique if vid not in already_archived and vid not in deleted_before]
+    skipped, skipped_deleted = len(already_archived), len(deleted_before)
     if skipped:
         log.info("Batch skipping %d already-archived video(s)", skipped)
+    if skipped_deleted:
+        log.info("Batch skipping %d previously deleted video(s)", skipped_deleted)
 
-    batch_id = batch_store.create(filter_criteria=req.filter_criteria, skipped=skipped)
+    batch_id = batch_store.create(filter_criteria=req.filter_criteria, skipped=skipped,
+                                  skipped_deleted=skipped_deleted)
     await archive_db.create_batch(batch_id, filter_criteria=req.filter_criteria)
 
     job_ids: list[str] = []
@@ -196,7 +203,8 @@ async def create_batch(req: BatchSubmitRequest) -> BatchSubmitResponse:
         job_ids.append(job.id)
         await runner.submit(job, filter_criteria=req.filter_criteria)
 
-    return BatchSubmitResponse(batch_id=batch_id, job_ids=job_ids, skipped=skipped)
+    return BatchSubmitResponse(batch_id=batch_id, job_ids=job_ids, skipped=skipped,
+                               skipped_deleted=skipped_deleted)
 
 
 @app.get("/api/batches/{batch_id}")
@@ -245,6 +253,7 @@ async def get_batch_status(batch_id: str) -> BatchStatus:
         failed=failed,
         in_progress=in_progress,
         skipped=batch.get("skipped", 0),
+        skipped_deleted=batch.get("skipped_deleted", 0),
         status=status,
         jobs=jobs,
     )
@@ -525,12 +534,14 @@ async def delete_archive(req: ArchiveDeleteRequest) -> ArchiveDeleteResponse:
 
 @app.post("/api/archive/check")
 async def check_archived(req: dict):
-    """Return the subset of video_ids that are already in the archive."""
+    """Return which video_ids are already in the archive, and which were deleted from it before
+    (and not re-imported since)."""
     video_ids = req.get("video_ids", [])
     if not video_ids:
-        return {"archived": []}
+        return {"archived": [], "deleted": []}
     archived = await archive_db.get_archived_by_video_ids(video_ids)
-    return {"archived": sorted(archived)}
+    deleted = await archive_db.get_previously_deleted(video_ids) - archived
+    return {"archived": sorted(archived), "deleted": sorted(deleted)}
 
 
 # ── Category generation ───────────────────────────────────────────────────────

@@ -83,8 +83,11 @@
       display: block;
       background: var(--surface2);
     }
-    .thumb-item.archived { opacity: 0.4; }
-    .thumb-item.archived img { filter: grayscale(0.8); }
+    .thumb-item.archived, .thumb-item.deleted { opacity: 0.4; }
+    .thumb-item.archived img, .thumb-item.deleted img { filter: grayscale(0.8); }
+    .thumb-grid.with-deleted .thumb-item.deleted { opacity: 1; }
+    .thumb-grid.with-deleted .thumb-item.deleted img { filter: none; }
+    .include-deleted { display: flex; gap: 6px; align-items: center; font-size: 0.875rem; }
     .thumb-item .thumb-id {
       font-size: 0.7rem;
       font-family: monospace;
@@ -121,7 +124,8 @@
   <script>
     'use strict';
 
-    function render(videoIds, archivedSet) {
+    // deletedSet: videos deleted from the archive before. They're left out unless you tick the box.
+    function render(videoIds, archivedSet, deletedSet = new Set()) {
       // Deduplicate
       const seen = new Set();
       const unique = [];
@@ -131,8 +135,9 @@
         seen.add(id);
         unique.push(id);
       }
-      const newIds = unique.filter(id => !archivedSet.has(id));
-      const archivedCount = unique.length - newIds.length;
+      const newIds = unique.filter(id => !archivedSet.has(id) && !deletedSet.has(id));
+      const deletedIds = unique.filter(id => !archivedSet.has(id) && deletedSet.has(id));
+      const archivedCount = unique.length - newIds.length - deletedIds.length;
 
       document.getElementById('preview-content').innerHTML = `
         <div class="preview-stats">
@@ -144,6 +149,11 @@
           <div class="stat-box warn">
             <div class="stat-value">${archivedCount}</div>
             <div class="stat-label">already archived</div>
+          </div>` : ''}
+          ${deletedIds.length > 0 ? `
+          <div class="stat-box warn">
+            <div class="stat-value">${deletedIds.length}</div>
+            <div class="stat-label">deleted before</div>
           </div>` : ''}
           ${dupes > 0 ? `
           <div class="stat-box warn">
@@ -158,6 +168,9 @@
             <input type="text" id="criteria-input"
                    placeholder="e.g. Python tutorials about async">
           </div>
+          ${deletedIds.length > 0 ? `
+          <label class="include-deleted"><input type="checkbox" id="include-deleted">
+            Include the ${deletedIds.length} you deleted before</label>` : ''}
           <button class="submit-batch-btn" id="submit-btn"
             ${newIds.length === 0 ? 'disabled' : ''}>Submit batch (${newIds.length}) →</button>
           <span class="submit-status hidden" id="submit-status"></span>
@@ -166,8 +179,9 @@
         <div class="thumb-grid">
           ${unique.map(id => {
             const isArchived = archivedSet.has(id);
+            const isDeleted = !isArchived && deletedSet.has(id);
             return `
-            <div class="thumb-item${isArchived ? ' archived' : ''}" title="${esc(id)}">
+            <div class="thumb-item${isArchived ? ' archived' : ''}${isDeleted ? ' deleted' : ''}" title="${esc(id)}">
               <a href="https://www.youtube.com/watch?v=${esc(id)}"
                  target="_blank" rel="noopener">
                 <img src="https://img.youtube.com/vi/${esc(id)}/mqdefault.jpg"
@@ -175,15 +189,24 @@
               </a>
               <div class="thumb-id">${esc(id)}</div>
               ${isArchived ? '<div class="archived-badge">already archived</div>' : ''}
+              ${isDeleted ? '<div class="archived-badge">deleted before</div>' : ''}
             </div>`;
           }).join('')}
         </div>
       `;
 
-      document.getElementById('submit-btn').addEventListener('click', () => submit(newIds));
+      const btn = document.getElementById('submit-btn');
+      const include = document.getElementById('include-deleted');
+      const chosen = () => include?.checked ? newIds.concat(deletedIds) : newIds;
+      include?.addEventListener('change', () => {
+        btn.textContent = `Submit batch (${chosen().length}) →`;
+        btn.disabled = chosen().length === 0;
+        document.querySelector('.thumb-grid').classList.toggle('with-deleted', include.checked);
+      });
+      btn.addEventListener('click', () => submit(chosen(), !!include?.checked));
     }
 
-    async function submit(videoIds) {
+    async function submit(videoIds, includeDeleted = false) {
       const criteria = document.getElementById('criteria-input').value.trim();
       const btn = document.getElementById('submit-btn');
       const status = document.getElementById('submit-status');
@@ -196,15 +219,18 @@
         const resp = await fetch('/api/batches', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ urls, filter_criteria: criteria }),
+          body: JSON.stringify({ urls, filter_criteria: criteria, include_deleted: includeDeleted }),
         });
         if (!resp.ok) {
           const err = await resp.json();
           throw new Error(err.detail || 'Submission failed');
         }
         const data = await resp.json();
-        if (data.skipped > 0) {
-          status.textContent = `Skipped ${data.skipped} already-archived video(s). Redirecting…`;
+        const skippedParts = [];
+        if (data.skipped > 0) skippedParts.push(`${data.skipped} already archived`);
+        if (data.skipped_deleted > 0) skippedParts.push(`${data.skipped_deleted} deleted before`);
+        if (skippedParts.length) {
+          status.textContent = `Skipped ${skippedParts.join(' and ')}. Redirecting…`;
           await new Promise(r => setTimeout(r, 1500));
         }
         sessionStorage.setItem('ytqueue_active_batch', JSON.stringify({ batch_id: data.batch_id, criteria }));
@@ -225,8 +251,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ video_ids: ids }),
       })
-        .then(r => r.ok ? r.json() : { archived: [] })
-        .then(data => render(ids, new Set(data.archived)))
+        .then(r => r.ok ? r.json() : { archived: [], deleted: [] })
+        .then(data => render(ids, new Set(data.archived), new Set(data.deleted || [])))
         .catch(() => render(ids, new Set()));
     }
 

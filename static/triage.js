@@ -64,7 +64,10 @@ function updateBatchProgress(batch) {
     : 0;
   wrap.classList.remove('hidden');
   bar.style.width = pct + '%';
-  const skippedPart = batch.skipped ? ` · ${batch.skipped} skipped` : '';
+  const skippedPart = [
+    batch.skipped ? ` · ${batch.skipped} already archived` : '',
+    batch.skipped_deleted ? ` · ${batch.skipped_deleted} deleted before (skipped)` : '',
+  ].join('');
   label.textContent = `${batch.completed} / ${batch.total} complete · ${batch.failed} failed · ${batch.in_progress} in progress${skippedPart}`;
 }
 

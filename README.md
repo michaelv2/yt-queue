@@ -2,7 +2,7 @@
 
 Self-hosted YouTube playlist manager with Whisper transcription, LLM summarization, and triage UI -- the smarter way to browse.
 
-YouTube's own tools are terrible for bulk playlist management. yt-queue lets you ingest an entire playlist via bookmarklet, transcribe every video locally with Whisper, summarize and score them with an LLM, then triage — keep, flag, or delete — from a clean interface. Re-ingesting the same playlist is safe; already-transcribed videos are skipped automatically.
+YouTube's own tools are terrible for bulk playlist management. yt-queue lets you ingest an entire playlist via bookmarklet, transcribe every video locally with Whisper, summarize and score them with an LLM, then triage — keep, flag, or delete — from a clean interface. Re-ingesting the same playlist is safe; already-transcribed videos, and ones you've deleted, are skipped automatically.
 
 ---
 
@@ -11,7 +11,7 @@ YouTube's own tools are terrible for bulk playlist management. yt-queue lets you
 - **Bookmarklet ingestion** — one click on any YouTube playlist page sends all video IDs to yt-queue; a dry-run preview bookmarklet lets you inspect what would be ingested before committing
 - **Local transcription** — [faster-whisper](https://github.com/SYSTRAN/faster-whisper) with VAD filtering; audio is cached as OGG Opus so retries skip re-downloading
 - **LLM pipeline** — per-video summarization, relevance scoring against custom criteria, and LLM-derived category taxonomy across your full library
-- **Triage UI** — review completed batches sorted by relevance score; keep, flag, or mark for deletion; previously-deleted videos surface a warning if re-imported
+- **Triage UI** — review completed batches sorted by relevance score; keep, flag, or mark for deletion; deleted videos aren't re-imported by later batches unless you tick "Re-import videos I deleted before", and then carry a warning
 - **Archive** — searchable, sortable, paginated table with category filter, bulk delete, and per-video transcript/audio access
 - **Multi-GPU** — configurable device pool distributes concurrent jobs across GPUs
 
@@ -75,7 +75,7 @@ All settings use the `YTQUEUE_` prefix and can be set as environment variables.
 
 1. **Install the bookmarklets** — drag both links from the yt-queue home page to your bookmarks bar
 2. **Preview** — on a YouTube playlist page, click **yt-queue Preview** to see all extractable video IDs with thumbnails before ingesting
-3. **Ingest** — click **yt-queue Playlist** to submit the batch for transcription; already-archived videos are skipped
+3. **Ingest** — click **yt-queue Playlist** to submit the batch for transcription; already-archived and previously deleted videos are skipped
 4. **Triage** — once processing completes you're redirected to the triage view; videos are sorted by relevance score; keep, flag, or mark for deletion
 5. **Archive** — browse your full library, filter by category, score by criteria, bulk-delete, or read/copy any transcript
 

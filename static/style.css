@@ -75,6 +75,7 @@ h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; color: var(--text
 .submit-section { background: var(--surface); border-radius: var(--radius); padding: 24px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 label { font-size: 0.85rem; color: var(--text-muted); }
+.checkbox-field { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; font-size: 0.875rem; }
 .hint { font-size: 0.75rem; color: var(--text-muted); opacity: 0.7; }
 
 textarea, input[type="text"] {
